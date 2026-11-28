@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>爱心弹窗</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;}
+html,body{
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    font-family:"Microsoft YaHei",SimHei,sans-serif;
+    background:#12121a;
+}
+
+.tk-win{
+    position:absolute;
+    width:150px;
+    height:60px;
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+    z-index:999;
+    opacity:0;
+    transform:scale(0.85);
+    animation:winFadeIn 0.28s ease forwards;
+}
+/*爱心组弹窗额外发光 */
+.tk-win.heart-item{
+    box-shadow: 0 0 14px 3px #ffb8cc77,0 4px 18px rgba(0,0,0,0.35);
+}
+.tk-win.close-anim{
+    animation:winFadeOut 0.22s ease forwards;
+}
+
+.tk-title{
+    height:24px;
+    background:rgba(255,255,255,0.25);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 8px;
+    cursor:move;
+    font-size:12px;
+    color:#222;
+}
+.tk-close{
+    width:18px;height:18px;
+    border:none;
+    border-radius:4px;
+    background:#ff5b6b;
+    color:white;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+}
+.tk-content{
+    height:calc(100% - 24px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    font-weight:500;
+}
+
+@keyframes winFadeIn{
+    to{
+        opacity:1;
+        transform:scale(1);
+    }
+}
+@keyframes winFadeOut{
+    to{
+        opacity:0;
+        transform:scale(0.75);
+    }
+}
+</style>
+</head>
+<body>
+<script>
+const tipList = [
+    "多喝热水","好好爱自己","好好吃饭",
+    "保持好心情","我想你了","顺顺利利",
+    "别熬夜","天凉了多穿衣服"
+];
+const colorList = [
+    "#ffc0cb",/*pink*/
+    "#add8e6",/*lightblue*/
+    "#90ee90",/*lightgreen*/
+    "#fffacd",/*lemonchiffon*/
+    "#ff69b4",/*hotpink*/
+    "#87ceeb" /*skyblue*/
+];
+
+let winArrayHeart = [];
+let winArrayRandom = [];
+
+//爱心参数方程
+function getHeartPoints(n, w, h){
+    const points = [];
+    for(let i=0;i<n;i++){
+        const th = i / n * 2 * Math.PI;
+        const x = 16 * Math.sin(th)**3;
+        const y = 13*Math.cos(th)-5*Math.cos(2*th)-2*Math.cos(3*th)-Math.cos(4*th);
+        let sx = w/2 + x*20 -50;
+        let sy = h/2 - y*20 -80;
+        sx = Math.max(0, Math.min(sx,w-150));
+        sy = Math.max(0, Math.min(sy,h-60));
+        points.push([sx,sy]);
+    }
+    return points;
+}
+
+//创建美化弹窗
+function createWindow(x,y,text,isHeart){
+    const win = document.createElement("div");
+    win.className = "tk-win";
+    if(isHeart) win.classList.add("heart-item");
+
+    win.style.left = x + "px";
+    win.style.top  = y + "px";
+
+    const titleBar = document.createElement("div");
+    titleBar.className = "tk-title";
+    titleBar.innerHTML = `<span>提示</span><button class="tk-close">×</button>`;
+
+    const content = document.createElement("div");
+    content.className = "tk-content";
+    content.style.background = colorList[Math.floor(Math.random()*colorList.length)];
+    content.innerText = text;
+
+    win.appendChild(titleBar);
+    win.appendChild(content);
+    document.body.appendChild(win);
+
+    //关闭按钮
+    win.querySelector(".tk-close").onclick = ()=>{
+        win.classList.add("close-anim");
+        setTimeout(()=>win.remove(),220);
+    };
+
+    //拖拽
+    let offsetX,offsetY;
+    titleBar.onmousedown = e=>{
+        offsetX = e.clientX - win.offsetLeft;
+        offsetY = e.clientY - win.offsetTop;
+        document.onmousemove = ev=>{
+            win.style.left = (ev.clientX - offsetX)+"px";
+            win.style.top = (ev.clientY - offsetY)+"px";
+        }
+        document.onmouseup = ()=> document.onmousemove=null;
+    }
+    return win;
+}
+
+//空格键一键全部关闭
+document.onkeydown = e=>{
+    if(e.code === "Space"){
+        [...winArrayHeart,...winArrayRandom].forEach(win=>{
+            if(win && win.parentNode){
+                win.classList.add("close-anim");
+                setTimeout(()=>win.remove(),220);
+            }
+        })
+        winArrayHeart.length = 0;
+        winArrayRandom.length = 0;
+    }
+}
+
+function sleep(ms){
+    return new Promise(resolve=>setTimeout(resolve,ms));
+}
+
+async function run(){
+    const sw = window.innerWidth;
+    const sh = window.innerHeight;
+    const heartPointCount = 100;
+    const heartPoints = getHeartPoints(heartPointCount, sw, sh);
+
+    //第一阶段：爱心阵型弹窗，带发光特效
+    for(let i=0;i<heartPoints.length;i++){
+        const [px,py] = heartPoints[i];
+        const txt = (i === heartPointCount-1) ? "充实自己" : tipList[Math.floor(Math.random()*tipList.length)];
+        const wobj = createWindow(px,py,txt,true);
+        winArrayHeart.push(wobj);
+        await sleep(30);
+    }
+
+    await sleep(1000);
+    //销毁爱心窗口，带动画
+    for(let w of winArrayHeart){
+        if(w.parentNode){
+            w.classList.add("close-anim");
+            setTimeout(()=>w.remove(),220);
+        }
+    }
+    winArrayHeart.length = 0;
+    await sleep(250);
+
+    //第二阶段：随机弹窗
+    const maxRandomWin = Math.floor((sw/150)*(sh/40)) +50;
+    for(let i=0;i<maxRandomWin;i++){
+        const rx = Math.floor(Math.random()*(sw-150));
+        const ry = Math.floor(Math.random()*(sh-60));
+        const txt = tipList[Math.floor(Math.random()*tipList.length)];
+        const wobj = createWindow(rx,ry,txt,false);
+        winArrayRandom.push(wobj);
+        await sleep(5);
+    }
+
+    await sleep(10000);
+    //1秒内逐步淡出关闭全部随机弹窗
+    const total = winArrayRandom.length;
+    const stepDelay = total>0 ? 1000/total :0;
+    for(const w of winArrayRandom){
+        if(w.parentNode){
+            w.classList.add("close-anim");
+            setTimeout(()=>w.remove(),220);
+        }
+        await sleep(stepDelay);
+    }
+    winArrayRandom.length =0;
+}
+
+run();
+</script>
+</body>
+</html>
